@@ -104,7 +104,6 @@
   #copy, #save, #load, #editCode, #video, #gif, #videoRes { font-size: 15px; padding: 4px 6px; }
   #snippetHead { flex-wrap: wrap; }
   #videoSecs { width: 3.5em; font-size: 15px; padding: 3px 4px; box-sizing: border-box; }
-  #videoUnit { margin-left: -2px; }
   /* code editor: pops up over the left column; edits show in the window */
   #codeEditor { position: fixed; z-index: 20; display: none; flex-direction: column; gap: 6px; box-sizing: border-box;
     background: #000; border: 3px solid #fff; padding: 8px; }
@@ -505,7 +504,7 @@
     </div>
     </section>
     <section class="panel" id="snippetBox">
-      <div id="snippetHead"><span title="Fills the background of its parent. Paste into the body, or into a div with position:relative; isolation:isolate">HTML</span><button id="editCode" title="Edit the code by hand; changes show in the window as you type">Edit</button><button id="copy" title="Copy the code">Copy</button><button id="save" title="Save the HTML as a file">Save</button><button id="load" title="Open a file saved from Emojiscope">Load</button><button id="video" title="Record the window as an MP4 video (records in real time)">MP4</button><button id="gif" title="Record the window as an animated GIF that loops, with the same duration and resolution (records in real time)">GIF</button><input id="videoSecs" type="number" min="0.1" step="any" value="10" title="Duration in seconds"><span id="videoUnit">s</span><select id="videoRes" title="Resolution (video height)"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">2160p (4K)</option></select><input id="loadFile" type="file" accept=".html,.htm,text/html" hidden></div>
+      <div id="snippetHead"><span title="Fills the background of its parent. Paste into the body, or into a div with position:relative; isolation:isolate">HTML</span><button id="editCode" title="Edit the code by hand; changes show in the window as you type">Edit</button><button id="copy" title="Copy the code">Copy</button><button id="save" title="Save the HTML as a file">Save</button><button id="load" title="Open a file saved from Emojiscope">Load</button><button id="video" title="Record the window as an MP4 video (records in real time)">MP4</button><button id="gif" title="Record the window as an animated GIF that loops, with the same duration and resolution (records in real time)">GIF</button><input id="videoSecs" type="number" min="0.1" step="any" value="10" title="Duration in seconds"><select id="videoRes" title="Resolution (video height)"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4k</option></select><input id="loadFile" type="file" accept=".html,.htm,text/html" hidden></div>
       <pre id="snippet"></pre>
     </section>
     <div id="codeEditor"><div id="codeEditorHead"><span>Edit code</span><button id="codeEditorClose" title="Close the editor (your edits stay)">✕</button></div><textarea id="codeText" spellcheck="false"></textarea></div>
