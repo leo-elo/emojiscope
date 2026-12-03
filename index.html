@@ -101,7 +101,10 @@
   #stage:fullscreen #orbitMark, #stage.pseudoFS #orbitMark { display: none; }
   #snippetBox { flex: none; height: 22vh; display: flex; flex-direction: column; gap: 6px; }
   #snippetHead { display: flex; justify-content: flex-start; align-items: center; gap: 6px; }
-  #copy, #save, #load, #editCode { font-size: 15px; padding: 4px 6px; }
+  #copy, #save, #load, #editCode, #video, #gif, #videoRes { font-size: 15px; padding: 4px 6px; }
+  #snippetHead { flex-wrap: wrap; }
+  #videoSecs { width: 3.5em; font-size: 15px; padding: 3px 4px; box-sizing: border-box; }
+  #videoUnit { margin-left: -2px; }
   /* code editor: pops up over the left column; edits show in the window */
   #codeEditor { position: fixed; z-index: 20; display: none; flex-direction: column; gap: 6px; box-sizing: border-box;
     background: #000; border: 3px solid #fff; padding: 8px; }
@@ -502,7 +505,7 @@
     </div>
     </section>
     <section class="panel" id="snippetBox">
-      <div id="snippetHead"><span title="Fills the background of its parent. Paste into the body, or into a div with position:relative; isolation:isolate">HTML</span><button id="copy">Copy code</button><button id="save" title="Save the HTML as a file">Save</button><button id="load" title="Open a file saved from Emojiscope">Load</button><button id="editCode" title="Edit the code by hand; changes show in the window as you type">Edit code</button><input id="loadFile" type="file" accept=".html,.htm,text/html" hidden></div>
+      <div id="snippetHead"><span title="Fills the background of its parent. Paste into the body, or into a div with position:relative; isolation:isolate">HTML</span><button id="editCode" title="Edit the code by hand; changes show in the window as you type">Edit</button><button id="copy" title="Copy the code">Copy</button><button id="save" title="Save the HTML as a file">Save</button><button id="load" title="Open a file saved from Emojiscope">Load</button><button id="video" title="Record the window as an MP4 video (records in real time)">MP4</button><button id="gif" title="Record the window as an animated GIF that loops, with the same duration and resolution (records in real time)">GIF</button><input id="videoSecs" type="number" min="0.1" step="any" value="10" title="Duration in seconds"><span id="videoUnit">s</span><select id="videoRes" title="Resolution (video height)"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">2160p (4K)</option></select><input id="loadFile" type="file" accept=".html,.htm,text/html" hidden></div>
       <pre id="snippet"></pre>
     </section>
     <div id="codeEditor"><div id="codeEditorHead"><span>Edit code</span><button id="codeEditorClose" title="Close the editor (your edits stay)">✕</button></div><textarea id="codeText" spellcheck="false"></textarea></div>
@@ -1514,10 +1517,228 @@
       a.download = name; a.click(); URL.revokeObjectURL(a.href);
     }
   };
+  // ---- video export: draws the window (as shown, without guides) onto a canvas and records it as an MP4 (WebM where MP4 isn't available) ----
+  function drawWindowTo(ctx, k, W, H) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.filter = 'none';
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.save();
+    ctx.beginPath();
+    if (circle.style.borderRadius === '50%') ctx.ellipse(W * k / 2, H * k / 2, W * k / 2, H * k / 2, 0, 0, 2 * Math.PI);
+    else ctx.rect(0, 0, W * k, H * k);
+    ctx.clip();
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W * k, H * k);
+    for (const e of circle.children) {
+      if (!(e === objEl || e.classList.contains('ghost') || e.classList.contains('morphEl'))) continue;
+      const cs = getComputedStyle(e);
+      const op = +cs.opacity;
+      if (cs.display === 'none' || cs.visibility === 'hidden' || !(op > 0) || !e.textContent) continue;
+      const w = e.offsetWidth, h = e.offsetHeight;
+      const M = new DOMMatrix(cs.transform === 'none' ? undefined : cs.transform);
+      const T = new DOMMatrix().scale(k, k).translate(e.offsetLeft + w / 2, e.offsetTop + h / 2).multiply(M).translate(-w / 2, -h / 2);
+      ctx.setTransform(T.a, T.b, T.c, T.d, T.e, T.f);   // flat projection, as the page shows 3D flips
+      ctx.globalAlpha = op;
+      const bl = /blur\(([\d.]+)px\)/.exec(cs.filter);
+      ctx.filter = bl ? `blur(${+bl[1] * k}px)` : 'none';
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+      ctx.fillStyle = cs.color || '#000';
+      const m = ctx.measureText(e.textContent);
+      ctx.fillText(e.textContent, 0, (h - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent);
+    }
+    ctx.restore();
+  }
+  $('video').onclick = async () => {
+    if (circle.classList.contains('coded')) { alert('The video records the tools\' animation; hand-edited code can\'t be recorded.'); return; }
+    const secs = +$('videoSecs').value;
+    if (!(secs > 0)) { alert('Enter a duration in seconds.'); return; }
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { alert('This browser can\'t record video.'); return; }
+    const type = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+    if (!type) { alert('This browser can\'t record video.'); return; }
+    const ext = type.startsWith('video/mp4') ? '.mp4' : '.webm';
+    let name = prompt('Save the video in emojiscope as:' + (ext === '.webm' ? ' (this browser records WebM, not MP4)' : ''), suggestedName().replace(/\.html$/, ext));
+    if (!name) return;
+    if (!name.toLowerCase().endsWith(ext)) name += ext;
+    let dir = null;
+    if (window.showDirectoryPicker) { try { dir = await saveFolder(); } catch (e) { if (e.name === 'AbortError') return; } }
+    const btn = $('video'); btn.disabled = true;
+    try {
+      const W = circle.clientWidth, H = circle.clientHeight, ph = +$('videoRes').value;   // resolution = the video's height
+      const even = v => Math.max(2, 2 * Math.round(v / 2));
+      const vh = even(ph), vw = even(ph * W / H), k = vh / H;
+      const cv = document.createElement('canvas'); cv.width = vw; cv.height = vh;
+      const ctx = cv.getContext('2d');
+      drawWindowTo(ctx, k, W, H);
+      const stream = cv.captureStream(30);
+      const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Math.round(Math.min(40e6, Math.max(2e6, vw * vh * 30 * 0.12))) });
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      const done = new Promise(res => rec.onstop = res);
+      rec.start(1000);
+      const t0 = performance.now();
+      await new Promise(res => {
+        const step = () => {
+          const el = (performance.now() - t0) / 1000;
+          drawWindowTo(ctx, k, W, H);
+          btn.textContent = `Recording ${Math.max(0, Math.ceil(secs - el))} s`;
+          if (el >= secs) return res();
+          setTimeout(step, 1000 / 30);   // 30 frames per second (keeps going in a background tab)
+        };
+        step();
+      });
+      rec.stop(); stream.getTracks().forEach(t => t.stop());
+      await done;
+      const blob = new Blob(chunks, { type: rec.mimeType || type });
+      if (dir) {
+        const exists = await dir.getFileHandle(name).then(() => true, () => false);
+        if (!exists || confirm(name + ' already exists in emojiscope. Replace it?')) {
+          const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+          await w.write(blob); await w.close();
+        }
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      }
+      btn.textContent = 'Saved'; await new Promise(r => setTimeout(r, 1200));
+    } catch (e) { alert('Could not make the video: ' + e.message); }
+    btn.textContent = 'MP4'; btn.disabled = false;
+  };
+  // palette: median cut over the colours used (5 bits per channel), then a lookup from every 15-bit colour to its nearest
+  function gifPalette(hist) {
+    const cols = [];
+    for (let i = 0; i < 32768; i++) if (hist[i]) cols.push(i);
+    const ch = (c, s) => (c >> (10 - 5 * s)) & 31;   // s: 0 r, 1 g, 2 b
+    let boxes = [cols];
+    while (boxes.length < 256) {
+      let bi = -1, best = 0, bs = 0;
+      boxes.forEach((b, i) => {
+        if (b.length < 2) return;
+        for (let s = 0; s < 3; s++) {
+          let lo = 31, hi = 0; for (const c of b) { const v = ch(c, s); if (v < lo) lo = v; if (v > hi) hi = v; }
+          const score = (hi - lo) * Math.log(1 + b.reduce((a, c) => a + hist[c], 0));
+          if (score > best) { best = score; bi = i; bs = s; }
+        }
+      });
+      if (bi < 0) break;
+      const b = boxes[bi].sort((x, y) => ch(x, bs) - ch(y, bs));
+      const total = b.reduce((a, c) => a + hist[c], 0);
+      let acc = 0, cut = 1;
+      for (; cut < b.length - 1; cut++) { acc += hist[b[cut - 1]]; if (acc >= total / 2) break; }
+      boxes.splice(bi, 1, b.slice(0, cut), b.slice(cut));
+    }
+    const pal = boxes.map(b => {
+      let r = 0, g = 0, bl = 0, n = 0;
+      for (const c of b) { const w = hist[c]; r += ch(c, 0) * w; g += ch(c, 1) * w; bl += ch(c, 2) * w; n += w; }
+      return n ? [r / n * 255 / 31, g / n * 255 / 31, bl / n * 255 / 31].map(Math.round) : [0, 0, 0];
+    });
+    while (pal.length < 256) pal.push([0, 0, 0]);
+    const lut = new Uint8Array(32768);
+    for (let c = 0; c < 32768; c++) {
+      const r = ch(c, 0) * 255 / 31, g = ch(c, 1) * 255 / 31, b = ch(c, 2) * 255 / 31;
+      let bi = 0, bd = 1e9;
+      for (let i = 0; i < boxes.length; i++) { const p = pal[i], d = (p[0] - r) ** 2 + (p[1] - g) ** 2 + (p[2] - b) ** 2; if (d < bd) { bd = d; bi = i; } }
+      lut[c] = bi;
+    }
+    return [pal, lut];
+  }
+  function gifLZW(px, out) {   // LZW-compressed image data in 255-byte sub-blocks
+    const MIN = 8, CLEAR = 256, END = 257;
+    let size = MIN + 1, next = 258, dict = new Map(), cur = 0, nbits = 0, block = [];
+    const put = code => {
+      cur |= code << nbits; nbits += size;
+      while (nbits >= 8) { block.push(cur & 255); cur >>>= 8; nbits -= 8; if (block.length === 255) { out.push(255, ...block); block = []; } }
+    };
+    out.push(MIN);
+    put(CLEAR);
+    let prefix = px[0];
+    for (let i = 1; i < px.length; i++) {
+      const c = px[i], key = prefix * 256 + c, hit = dict.get(key);
+      if (hit !== undefined) { prefix = hit; continue; }
+      put(prefix);
+      if (next < 4096) { dict.set(key, next++); if (next > (1 << size) && size < 12) size++; }
+      else { put(CLEAR); dict = new Map(); size = MIN + 1; next = 258; }
+      prefix = c;
+    }
+    put(prefix); put(END);
+    if (nbits > 0) block.push(cur & 255);
+    if (block.length) out.push(block.length, ...block);
+    out.push(0);
+  }
+  // GIF from the same Duration and Resolution: frames are kept as PNGs while recording (15 per second), then turned into one GIF
+  $('gif').onclick = async () => {
+    if (circle.classList.contains('coded')) { alert('The GIF records the tools\' animation; hand-edited code can\'t be recorded.'); return; }
+    const secs = +$('videoSecs').value;
+    if (!(secs > 0)) { alert('Enter a duration in seconds.'); return; }
+    let name = prompt('Save the GIF in emojiscope as:', suggestedName().replace(/\.html$/, '.gif'));
+    if (!name) return;
+    if (!/\.gif$/i.test(name)) name += '.gif';
+    let dir = null;
+    if (window.showDirectoryPicker) { try { dir = await saveFolder(); } catch (e) { if (e.name === 'AbortError') return; } }
+    const btn = $('gif'); btn.disabled = true;
+    const tick = () => new Promise(r => setTimeout(r, 0));
+    try {
+      const FPS = 15, W = circle.clientWidth, H = circle.clientHeight, ph = +$('videoRes').value;
+      const ch = Math.max(1, Math.round(ph)), cw = Math.max(1, Math.round(ph * W / H)), k = ch / H;
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      const n = Math.max(1, Math.round(secs * FPS)), shots = [];
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) {   // record in real time
+        await new Promise(res => setTimeout(res, Math.max(0, t0 + i * 1000 / FPS - performance.now())));
+        drawWindowTo(ctx, k, W, H);
+        shots.push(new Promise(res => cv.toBlob(res, 'image/png')));
+        btn.textContent = `Recording ${Math.ceil((n - i - 1) / FPS)} s`;
+      }
+      const pngs = await Promise.all(shots);
+      const pixels = async b => { const im = await createImageBitmap(b); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.drawImage(im, 0, 0); im.close(); return ctx.getImageData(0, 0, cw, ch).data; };
+      const key = (d, p) => ((d[p] >> 3) << 10) | ((d[p + 1] >> 3) << 5) | (d[p + 2] >> 3);
+      // palette from up to 24 frames spread over the recording
+      const hist = new Uint32Array(32768), samples = Math.min(pngs.length, 24);
+      for (let j = 0; j < samples; j++) {
+        const d = await pixels(pngs[Math.floor(j * pngs.length / samples)]);
+        for (let p = 0; p < d.length; p += 4) hist[key(d, p)]++;
+        btn.textContent = `Colours ${Math.round((j + 1) / samples * 100)}%`; await tick();
+      }
+      const [pal, lut] = gifPalette(hist);
+      const parts = [], head = [];
+      const str = (o, s) => { for (const c of s) o.push(c.charCodeAt(0)); };
+      const u16 = (o, v) => o.push(v & 255, v >> 8);
+      str(head, 'GIF89a'); u16(head, cw); u16(head, ch); head.push(0xF7, 0, 0);
+      for (const [r, g, b] of pal) head.push(r, g, b);
+      head.push(0x21, 0xFF, 11); str(head, 'NETSCAPE2.0'); head.push(3, 1, 0, 0, 0);   // loop forever
+      parts.push(new Uint8Array(head));
+      let acc = 0;
+      for (let i = 0; i < pngs.length; i++) {
+        const d = await pixels(pngs[i]), px = new Uint8Array(cw * ch);
+        for (let p = 0, q = 0; q < px.length; p += 4, q++) px[q] = lut[key(d, p)];
+        const out = [], cs = Math.round((i + 1) * 100 / FPS) - acc; acc += cs;   // delays in 1/100 s, kept on time
+        out.push(0x21, 0xF9, 4, 0, cs & 255, cs >> 8, 0, 0, 0x2C); u16(out, 0); u16(out, 0); u16(out, cw); u16(out, ch); out.push(0);
+        gifLZW(px, out);
+        parts.push(new Uint8Array(out)); pngs[i] = null;
+        btn.textContent = `Making GIF ${Math.round((i + 1) / pngs.length * 100)}%`; await tick();
+      }
+      parts.push(new Uint8Array([0x3B]));
+      const blob = new Blob(parts, { type: 'image/gif' });
+      if (dir) {
+        const exists = await dir.getFileHandle(name).then(() => true, () => false);
+        if (!exists || confirm(name + ' already exists in emojiscope. Replace it?')) {
+          const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+          await w.write(blob); await w.close();
+        }
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      }
+      btn.textContent = 'Saved'; await new Promise(r => setTimeout(r, 1200));
+    } catch (e) { alert('Could not make the GIF: ' + e.message); }
+    btn.textContent = 'GIF'; btn.disabled = false;
+  };
   $('copy').onclick = () => {
     navigator.clipboard.writeText($('snippet').textContent).then(() => {
       $('copy').textContent = 'Copied';
-      setTimeout(() => $('copy').textContent = 'Copy code', 1200);
+      setTimeout(() => $('copy').textContent = 'Copy', 1200);
     });
   };
   $('fullscreen').onclick = () => enterFS();   // Esc (or ✕ on iPhone) exits
