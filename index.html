@@ -872,11 +872,15 @@
       const [x, y] = flyXY(flyPts[i].s);
       m.style.left = x + 'px'; m.style.top = y + 'px';
     });
-    for (const [id, s] of [['flyStart', 0], ['flyEnd', 1]]) {
+    // end squares: at the line's ends, or, if an end is outside the window, where the line leaves it, so both stay visible
+    const W = circle.clientWidth, H = circle.clientHeight, inside = ([x, y]) => x >= 8 && x <= W - 8 && y >= 8 && y <= H - 8;
+    for (const [id, s0, ds] of [['flyStart', 0, 1 / 400], ['flyEnd', 1, -1 / 400]]) {
       const m = document.getElementById(id);
       m.style.display = show ? 'block' : 'none';
-      const [x, y] = flyXY(s);
-      m.style.left = x + 'px'; m.style.top = y + 'px';
+      if (!show) continue;
+      let p = flyXY(s0);
+      for (let k = 1; k <= 400 && !inside(p); k++) { const q = flyXY(s0 + ds * k); if (inside(q)) { p = q; break; } }
+      m.style.left = p[0] + 'px'; m.style.top = p[1] + 'px';
     }
   }
 
