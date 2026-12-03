@@ -15,6 +15,18 @@
     color: #fff; font: 15px sans-serif;
   }
   .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+  /* phones and narrow screens: one column at a time (the centre first), arrows in the bottom corners or a two-finger swipe to move */
+  .pageArrow { display: none; }
+  @media (max-width: 820px) {
+    #grid { display: flex; width: 300vw; height: 100vh; height: 100dvh; padding: 0; gap: 0;
+      transform: translateX(calc(var(--page, 1) * -100vw)); transition: transform 0.3s ease; touch-action: pan-y; }
+    .col { flex: none; width: 100vw; box-sizing: border-box; padding: 10px 10px 58px; }
+    .pageArrow { display: block; position: fixed; bottom: 10px; z-index: 15; width: 44px; height: 38px;
+      font-size: 22px; line-height: 1; background: #000; color: #fff; border: 3px solid #fff; padding: 0; }
+    .pageArrow[hidden] { display: none; }
+    #pagePrev { left: 10px; } #pageNext { right: 10px; }
+    #titlePanel h1 { font-size: min(3.6vh, 5.4vw); padding: 0 76px; }
+  }
   .panel { border: 3px solid #fff; background: #000; box-sizing: border-box; padding: 10px; min-height: 0; }
 
   /* left: tools */
@@ -143,7 +155,7 @@
     position: absolute; width: 12px; height: 12px; margin: -7px 0 0 -7px; z-index: 3;
     background: #fff; border: 2px solid #000; cursor: move; touch-action: none; display: none;
   }
-  #moves { display: grid; grid-template-columns: repeat(4, max-content); gap: 4px 18px; }
+  #moves { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6em, 1fr)); gap: 6px 8px; }   /* as many even columns as fit; wraps on narrow screens */
   #moves label { width: auto; display: flex; align-items: center; gap: 2px; cursor: pointer; }
   #moves input { flex: none; margin: 0; }
   #controls label { width: 5em; flex: none; white-space: nowrap; }
@@ -469,6 +481,9 @@
     </section>
   </div>
 </div>
+
+<button class="pageArrow" id="pagePrev" title="Previous column" aria-label="Previous column">◀</button>
+<button class="pageArrow" id="pageNext" title="Next column" aria-label="Next column">▶</button>
 
 <div id="modal">
   <div class="box">
@@ -1252,8 +1267,8 @@
   codeView.id = 'codeView';
   circle.appendChild(codeView);
   const codeRoot = codeView.attachShadow({ mode: 'open' });
-  function placeEditor() {
-    const r = $('toolsPanel').getBoundingClientRect(), ed = $('codeEditor').style;
+  function placeEditor() {   // over the left column; on a phone, over the code box so the window stays in view
+    const r = $(matchMedia('(max-width: 820px)').matches ? 'snippetBox' : 'toolsPanel').getBoundingClientRect(), ed = $('codeEditor').style;
     ed.left = r.left + 'px'; ed.top = r.top + 'px'; ed.width = r.width + 'px'; ed.height = r.height + 'px';
   }
   $('editCode').onclick = () => {
@@ -1521,6 +1536,27 @@
   $('reloadEmoji').onclick = fillAll;
   dropTarget(circle, t => { objEl.textContent = t; snippet(); });                       // onto the window: the object
   dropTarget($('morphList'), t => { morphs.push(t); drawMorphList(); snippet(); }, from => moveMorph(from, morphs.length + 1));      // onto the morph row: a new morph emoji
+  // phone paging: 0 tools, 1 window (start), 2 emoji, in a loop
+  let page = 1;
+  function setPage(p) {
+    page = (p % 3 + 3) % 3;   // loops: right of the emoji column is the tools column, and back
+    $('grid').style.setProperty('--page', page);
+    $('codeEditor').classList.remove('open');
+  }
+  $('pagePrev').onclick = () => setPage(page - 1);
+  $('pageNext').onclick = () => setPage(page + 1);
+  let swipe = null;   // two (or more) fingers moving sideways turn the page
+  addEventListener('touchstart', e => {
+    if (e.touches.length >= 2) swipe = { x: [...e.touches].reduce((a, t) => a + t.clientX, 0) / e.touches.length, y: [...e.touches].reduce((a, t) => a + t.clientY, 0) / e.touches.length };
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!swipe || e.touches.length < 2) return;
+    const x = [...e.touches].reduce((a, t) => a + t.clientX, 0) / e.touches.length, y = [...e.touches].reduce((a, t) => a + t.clientY, 0) / e.touches.length;
+    const dx = x - swipe.x, dy = y - swipe.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) { setPage(page + (dx < 0 ? 1 : -1)); swipe = null; }
+  }, { passive: true });
+  addEventListener('touchend', e => { if (e.touches.length < 2) swipe = null; });
+  setPage(1);
   $('objectInput').oninput = e => { if (e.target.value) pickObject(e.target.value); };
 </script>
 </body>
