@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Leo's Emojiscope</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -41,6 +41,13 @@
   #titleTools { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
   #titleTools button, #titleLeft button { font-size: 15px; padding: 2px 7px; }
   #stage.gallery, #stage.gallery * { cursor: none !important; }
+  /* where the browser can't go fullscreen (iPhone): the window fills the screen instead; ✕ closes it */
+  #stage.pseudoFS { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 30; }
+  body.pseudoFS #grid { transform: none !important; transition: none !important; }
+  body.pseudoFS .pageArrow { display: none !important; }
+  #fsExit { display: none; }
+  #stage.pseudoFS #fsExit { display: block; position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5;
+    width: 40px; height: 40px; font-size: 20px; line-height: 1; padding: 0; color: #fff; background: rgba(0, 0, 0, 0.45); border: 2px solid rgba(255, 255, 255, 0.7); border-radius: 50%; }
   #titleLeft { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; }
   #topRow { flex-wrap: wrap; }
   #controls #randomAll, #controls #randomEmoji { flex: none; }
@@ -48,7 +55,7 @@
   #stagePanel { flex: 1; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
   #stagePanel #topTools { flex: none; justify-content: center; padding: 6px; border-top: 3px solid #fff; }
   #stage { width: 100%; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-  #stage:fullscreen { background: #000; }
+  #stage:fullscreen, #stage.pseudoFS { background: #000; }
   #circle { position: relative; background: #fff; overflow: hidden; }
   .ghost { pointer-events: none; }
   .morphEl { pointer-events: none; position: absolute; top: 50%; left: 50%; font-size: 100px; line-height: 1; white-space: nowrap; user-select: none; }
@@ -71,7 +78,7 @@
       linear-gradient(#000, #000) center / 2px 100% no-repeat,
       linear-gradient(#000, #000) center / 100% 2px no-repeat;
   }
-  #stage:fullscreen #axisMark, #circle.noaxis #axisMark { display: none; }
+  #stage:fullscreen #axisMark, #stage.pseudoFS #axisMark, #circle.noaxis #axisMark { display: none; }
   /* colour per movement (Spin cyan, Orbit magenta), matched by the lines of its menu header, and a label beside each crosshair */
   #axisMark, #spinMark { border-color: #00e5ff; }
   #orbitMark { border-color: #ff3df0; }
@@ -85,9 +92,9 @@
   #controls #orbitControls > .gtitle::before, #controls #orbitControls > .gtitle::after { background: #ff3df0; }
   #orbitMark { display: none; border-style: dashed; }
   #spinMark { border-style: dotted; }
-  #stage:fullscreen #spinMark, #circle.noaxis #spinMark { display: none; }
+  #stage:fullscreen #spinMark, #stage.pseudoFS #spinMark, #circle.noaxis #spinMark { display: none; }
   #circle.orbiton #orbitMark { display: block; }
-  #stage:fullscreen #orbitMark { display: none; }
+  #stage:fullscreen #orbitMark, #stage.pseudoFS #orbitMark { display: none; }
   #snippetBox { flex: none; height: 22vh; display: flex; flex-direction: column; gap: 6px; }
   #snippetHead { display: flex; justify-content: flex-start; align-items: center; gap: 6px; }
   #copy, #save, #load, #editCode { font-size: 15px; padding: 4px 6px; }
@@ -144,13 +151,13 @@
   .tbtn[hidden] { display: none; }
   #circle.nomarks #axisMark, #circle.nomarks #orbitMark, #circle.nomarks #spinMark { display: none !important; }
   #flyPath { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
-  #stage:fullscreen #flyPath { display: none; }
+  #stage:fullscreen #flyPath, #stage.pseudoFS #flyPath { display: none; }
   #flyHit { position: absolute; inset: 0; z-index: 1; }
   .flyPt {
     position: absolute; width: 12px; height: 12px; margin: -7px 0 0 -7px; z-index: 3;
     background: #fff; border: 2px solid #000; cursor: move; touch-action: none;
   }
-  #stage:fullscreen .flyPt, #stage:fullscreen .flyEnd { display: none !important; }
+  #stage:fullscreen .flyPt, #stage.pseudoFS .flyPt, #stage:fullscreen .flyEnd, #stage.pseudoFS .flyEnd { display: none !important; }
   .flyEnd {
     position: absolute; width: 12px; height: 12px; margin: -7px 0 0 -7px; z-index: 3;
     background: #fff; border: 2px solid #000; cursor: move; touch-action: none; display: none;
@@ -444,7 +451,7 @@
   <div class="col" id="colC">
     <section class="panel" id="titlePanel"><span id="titleLeft"><button id="gallery" title="Gallery mode: fullscreen, a new random animation every 10 seconds. Esc stops and keeps the current one in the tools.">🖼️</button></span><h1>Leo's Emojiscope</h1><span id="titleTools"><button id="fullscreenAll" title="Fullscreen (whole tool)" aria-label="Fullscreen (whole tool)">⛶</button><button id="about" title="About">?</button></span></section>
     <section class="panel" id="stagePanel">
-<div id="stage"><div id="circle"><div id="object">😂</div><div class="flyEnd" id="flyStart" title="Drag to move where the flight starts"></div><div class="flyEnd" id="flyEnd" title="Drag to move where the flight ends"></div><svg id="flyPath"><path fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"></path><path fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6 5" stroke-dashoffset="5.5"></path></svg><div id="axisMark" data-label="Spin axis" title="Drag to move the axis of rotation"></div><div id="orbitMark" data-label="Orbit centre" title="Drag to move the orbit centre"></div><div id="spinMark" data-label="Spin object" title="Drag to move the spinning object"></div></div></div>
+<div id="stage"><div id="circle"><div id="object">😂</div><div class="flyEnd" id="flyStart" title="Drag to move where the flight starts"></div><div class="flyEnd" id="flyEnd" title="Drag to move where the flight ends"></div><svg id="flyPath"><path fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"></path><path fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6 5" stroke-dashoffset="5.5"></path></svg><div id="axisMark" data-label="Spin axis" title="Drag to move the axis of rotation"></div><div id="orbitMark" data-label="Orbit centre" title="Drag to move the orbit centre"></div><div id="spinMark" data-label="Spin object" title="Drag to move the spinning object"></div></div><button id="fsExit" title="Exit fullscreen" aria-label="Exit fullscreen">✕</button></div>
     <div id="topTools">
       <span id="guideBtns">
         <label class="tbtn" id="pathBtn" title="Show or hide the flight path"><input type="checkbox" id="showPath" checked><span class="ifOn">Hide path</span><span class="ifOff">Show path</span></label>
@@ -512,6 +519,25 @@
   let pageH = 1;   // window height on the page (not fullscreen), px
   const normalH = () => pageH;
   // the window is as large as its shape allows inside the stage (the panel, or the screen in fullscreen)
+  // fullscreen for the window: the real thing where the browser allows it, otherwise (iPhone) the window fills the screen
+  const canFS = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const pseudoOn = () => document.getElementById('stage').classList.contains('pseudoFS');
+  const stageFS = () => { const st = document.getElementById('stage'); return (document.fullscreenElement || document.webkitFullscreenElement) === st || pseudoOn(); };
+  function setPseudo(onOff) {
+    document.getElementById('stage').classList.toggle('pseudoFS', onOff);
+    document.body.classList.toggle('pseudoFS', onOff);
+    setShape(shapeName);
+  }
+  function enterFS() {
+    const st = document.getElementById('stage'), go = st.requestFullscreen || st.webkitRequestFullscreen;
+    if (!canFS || !go) { setPseudo(true); return; }
+    try { const p = go.call(st); if (p && p.catch) p.catch(() => setPseudo(true)); } catch { setPseudo(true); }
+  }
+  function exitFS() {
+    if (pseudoOn()) { setPseudo(false); if (typeof galleryStop === 'function' && galleryTimer) galleryStop(); return; }
+    const x = document.exitFullscreen || document.webkitExitFullscreen;
+    if (x) x.call(document);
+  }
   function setShape(name) {
     shapeName = name;
     const [w, h, r] = SHAPES[name];
@@ -520,7 +546,7 @@
     circle.style.width = w * f + 'px';
     circle.style.height = h * f + 'px';
     circle.style.borderRadius = r;
-    if (document.fullscreenElement !== st) pageH = h * f;
+    if (!stageFS()) pageH = h * f;
   }
   // start with the 16:10 rectangle
   const startShape = 'square';   // default shape
@@ -1022,6 +1048,7 @@
     b.hidden = !b.hidden;
     $('toolsCaret').textContent = b.hidden ? '▸' : '▾';
   };
+  if (!canFS) $('fullscreenAll').hidden = true;   // iPhone: a page can't go fullscreen, and the tool already fills the screen there
   $('fullscreenAll').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen();
@@ -1416,10 +1443,10 @@
       setTimeout(() => $('copy').textContent = 'Copy code', 1200);
     });
   };
-  $('fullscreen').onclick = () => {
-    $('stage').requestFullscreen();   // Esc exits
-  };
+  $('fullscreen').onclick = () => enterFS();   // Esc (or ✕ on iPhone) exits
   document.addEventListener('fullscreenchange', () => setShape(shapeName));
+  document.addEventListener('webkitfullscreenchange', () => setShape(shapeName));
+  $('fsExit').onclick = e => { e.stopPropagation(); exitFS(); };
   // gallery mode: fullscreen, a new random animation every 10 s, forever; Esc leaves the current one in the tools
   let galleryTimer = null;
   const galleryRestart = () => { clearInterval(galleryTimer); galleryTimer = setInterval(() => $('randomAll').onclick(), 10000); };
@@ -1430,19 +1457,18 @@
     $('randomAll').onclick();
     $('stage').classList.add('gallery');
     galleryRestart();
-    const st = $('stage'), go = st.requestFullscreen || st.webkitRequestFullscreen;
-    try { const p = go && go.call(st); if (p && p.catch) p.catch(() => {}); } catch {}
+    enterFS();
   };
   // in gallery mode, →, Return, Space or a click shows the next one now (and restarts its 10 s)
   const galleryNext = () => { $('randomAll').onclick(); galleryRestart(); };
   document.addEventListener('keydown', e => {
     if (!galleryTimer) return;
-    if (e.key === 'Escape') { galleryStop(); return; }
+    if (e.key === 'Escape') { galleryStop(); if (pseudoOn()) exitFS(); return; }
     if (['ArrowRight', 'Right', 'Enter', ' ', 'Spacebar'].includes(e.key) || e.code === 'Space') {
       e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) galleryNext();
     }
   }, true);
-  document.addEventListener('pointerdown', e => { if (galleryTimer) { e.preventDefault(); e.stopImmediatePropagation(); galleryNext(); } }, true);
+  document.addEventListener('pointerdown', e => { if (galleryTimer && e.target.id !== 'fsExit') { e.preventDefault(); e.stopImmediatePropagation(); galleryNext(); } }, true);
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
     document.addEventListener(ev, () => { if (!fsEl() && galleryTimer) galleryStop(); });
   addEventListener('resize', () => setShape(shapeName));
