@@ -136,14 +136,12 @@
   #controls .gtitle { font-weight: bold; font-size: 19px; color: #fff; margin-top: 6px; letter-spacing: 0.02em; }
   #controls .gtitle { justify-content: center; gap: 10px; white-space: nowrap; }
   #controls .gtitle::before, #controls .gtitle::after { content: ''; flex: 1; height: 2px; background: #fff; }
-  #stagePanel #topTools { justify-content: space-between; flex-wrap: wrap; row-gap: 6px; container-type: inline-size; }
-  #guideBtns, #midTools { display: flex; gap: 4px; align-items: center; }
-  #guideBtns { flex: 1 1 0; flex-wrap: nowrap; order: 1; }
-  #midTools { flex: none; order: 2; }
-  #stagePanel #topTools #fullscreen { flex: 1 1 0; max-width: max-content; margin-left: auto; order: 3; }
-  /* when one row doesn't fit: toggles left and ⛶ right on the first line, shape and colour centred on a second line */
-  #topTools.wrap #midTools { order: 4; flex-basis: 100%; justify-content: center; }
-  #stagePanel #topTools.wrap #fullscreen { flex: none; }
+  /* the bar under the window: one centred set of tools, wrapping (still centred) when it runs out of room */
+  #stagePanel #topTools { justify-content: center; flex-wrap: wrap; row-gap: 6px; }
+  #guideBtns, #midTools { display: contents; }
+  /* the crosshair marker, small, as the crosshairs button's symbol (follows the button's text colour) */
+  .xhair { display: inline-block; vertical-align: middle; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid currentColor;
+    background: linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat, linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
   .tbtn { font-size: 14px; padding: 3px 7px; border: 2px solid #fff; cursor: pointer; user-select: none; white-space: nowrap; }
   .tbtn input { display: none; }
   .tbtn:has(input:checked) { background: #fff; color: #000; }
@@ -455,7 +453,7 @@
     <div id="topTools">
       <span id="guideBtns">
         <label class="tbtn" id="pathBtn" title="Show or hide the flight path"><input type="checkbox" id="showPath" checked><span class="ifOn">Hide path</span><span class="ifOff">Show path</span></label>
-        <label class="tbtn" id="marksBtn" title="Show or hide the crosshairs"><input type="checkbox" id="showMarks" checked>Crosshairs</label>
+        <label class="tbtn" id="marksBtn" title="Show or hide the crosshairs"><input type="checkbox" id="showMarks" checked><span class="xhair" aria-label="Crosshairs"></span></label>
       </span>
       <span id="midTools">
       <select id="shape">
@@ -971,16 +969,7 @@
   function guideButtons() {
     $('pathBtn').hidden = !on.fly;
     $('marksBtn').hidden = !(on.spin || on.orbit);
-    fitTools();
   }
-  function fitTools() {
-    const t = $('topTools'), g = $('guideBtns');
-    t.classList.remove('wrap');
-    const y = $('midTools').offsetTop, off = e => Math.abs(e.offsetTop - y) > 10;
-    const shown = [...g.children].filter(e => !e.hidden);
-    if (g.scrollWidth > g.clientWidth + 1 || off($('fullscreen')) || shown.some(off)) t.classList.add('wrap');
-  }
-  new ResizeObserver(fitTools).observe($('topTools'));
   holdRepeat($('shakeMore'),   () => { shakeAmt  += +$('shakeAmtStep').value;  show(); });
   holdRepeat($('shakeLess'),   () => { shakeAmt  -= +$('shakeAmtStep').value;  show(); });
   holdRepeat($('shakeFaster'), () => { shakeRate += +$('shakeRateStep').value; show(); });
