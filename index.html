@@ -61,11 +61,15 @@
   .morphEl { pointer-events: none; position: absolute; top: 50%; left: 50%; font-size: 100px; line-height: 1; white-space: nowrap; user-select: none; }
   .dropOk { outline: 3px dashed #fff; outline-offset: -3px; }
   #controls #morphList { flex-wrap: wrap; gap: 6px; }
-  #controls #morphMode { width: auto; flex: 1; }
+  #controls #morphMode, #controls #growMode { width: auto; flex: 1; }
   .mchip { display: inline-flex; align-items: center; gap: 2px; font-size: 26px; line-height: 1; padding: 2px 4px; border: 2px solid #555; cursor: pointer; user-select: none; }
   .mchip.active { border-color: #fff; }
   .mchip button { font-size: 11px !important; padding: 1px 4px !important; }
-  #controls #morphAdd { font-size: 20px; padding: 2px 10px; }
+  #controls #morphAdd, #controls #growAdd { font-size: 20px; padding: 2px 10px; }
+  #controls #growList { flex-wrap: wrap; gap: 6px; }
+  .gsize { display: inline-flex; align-items: center; gap: 2px; border: 2px solid #555; padding: 2px; }
+  #controls .gsize input { flex: none; width: 4.6em; }
+  .gsize button { font-size: 11px !important; padding: 1px 4px !important; }
   #object {
     position: absolute; top: 50%; left: 50%;
     font-size: 100px; line-height: 1; white-space: nowrap; user-select: none;
@@ -160,7 +164,9 @@
     position: absolute; width: 12px; height: 12px; margin: -7px 0 0 -7px; z-index: 3;
     background: #fff; border: 2px solid #000; cursor: move; touch-action: none; display: none;
   }
-  #moves { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6em, 1fr)); gap: 6px 8px; }   /* as many even columns as fit; wraps on narrow screens */
+  #moves { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, max-content); justify-content: space-between; gap: 6px 4px; }   /* two lines of five */
+  @container moves (max-width: 380px) { #moves { grid-template-columns: repeat(auto-fill, minmax(5.2em, 1fr)); } }   /* too narrow for five: wrap */
+  #movesRow { container: moves / inline-size; }
   #moves label { width: auto; display: flex; align-items: center; gap: 2px; cursor: pointer; }
   #moves input { flex: none; margin: 0; }
   #controls label { width: 5em; flex: none; white-space: nowrap; }
@@ -252,17 +258,18 @@
         <button id="traceReset" title="Reset">🔄</button>
       </div>
       <div class="gtitle">Movement</div>
-      <div>
+      <div id="movesRow">
         <span id="moves">
-          <label><input type="checkbox" value="spin">Spin</label>
-          <label><input type="checkbox" value="shake">Shake</label>
           <label><input type="checkbox" value="bounce">Bounce</label>
-          <label><input type="checkbox" value="fly">Fly</label>
-          <label><input type="checkbox" value="pulse">Pulse</label>
-          <label><input type="checkbox" value="orbit">Orbit</label>
           <label><input type="checkbox" value="flip">Flip</label>
-          <label><input type="checkbox" value="squash">Squash</label>
+          <label><input type="checkbox" value="fly">Fly</label>
+          <label><input type="checkbox" value="grow">Grow</label>
           <label><input type="checkbox" value="morph">Morph</label>
+          <label><input type="checkbox" value="orbit">Orbit</label>
+          <label><input type="checkbox" value="pulse">Pulse</label>
+          <label><input type="checkbox" value="shake">Shake</label>
+          <label><input type="checkbox" value="spin">Spin</label>
+          <label><input type="checkbox" value="squash">Squash</label>
         </span>
       </div>
       <div class="group" id="spinControls">
@@ -420,6 +427,29 @@
         <button id="squashRateReset" title="Reset">🔄</button>
       </div>
       </div>
+      <div class="group" id="growControls" hidden>
+      <div class="gtitle">Grow</div>
+      <div>
+        <select id="growMode" title="How it changes size">
+          <option value="pingpong">Back &amp; forth</option>
+          <option value="loop">Loop</option>
+          <option value="up">Start again</option>
+        </select>
+      </div>
+      <div id="growList" title="The sizes it goes through, in order (same units as Size)"></div>
+      <div>
+        <label for="growTime">Duration</label><input id="growTime" type="number" min="0" step="any" title="Seconds each change of size takes">
+        <button id="growTimeLess" title="Less">−</button><button id="growTimeMore" title="More">+</button>
+        <select id="growTimeStep"></select>
+        <button id="growTimeReset" title="Reset">🔄</button>
+      </div>
+      <div>
+        <label for="growHold">Hold</label><input id="growHold" type="number" min="0" step="any" title="Seconds it stays at the smallest and largest sizes">
+        <button id="growHoldLess" title="Less">−</button><button id="growHoldMore" title="More">+</button>
+        <select id="growHoldStep"></select>
+        <button id="growHoldReset" title="Reset">🔄</button>
+      </div>
+      </div>
       <div class="group" id="morphControls" hidden>
       <div class="gtitle">Morph</div>
       <div>
@@ -561,7 +591,7 @@
   const history = [];   // recent [time, transform] of the object
   const ghosts = [];
   let blur = DEFAULT_BLUR;                             // px on the page
-  const on = { spin: false, shake: false, bounce: false, pulse: false, orbit: false, flip: false, fly: false, squash: false, morph: false };   // movements in use
+  const on = { spin: false, shake: false, bounce: false, pulse: false, orbit: false, flip: false, fly: false, squash: false, morph: false, grow: false };   // movements in use
   const DEFAULT_SHAKE_AMT = 5, DEFAULT_SHAKE_RATE = 10;
   let shakeAmt = DEFAULT_SHAKE_AMT;     // % of window width / height from centre
   let shakeRate = DEFAULT_SHAKE_RATE;   // shakes (new positions) per second
@@ -572,7 +602,7 @@
   let bounceSpeed = DEFAULT_BOUNCE_SPEED;   // % of the open space crossed per second
   let bounceAngle = DEFAULT_BOUNCE_ANGLE;   // degrees, 0 = right, 90 = down
   let bx = 0, by = 0;                       // bounce phases (0..1 = one crossing)
-  const DEFAULTS2 = { morphTime: 1, morphHold: 1, pulseAmt: 20, pulseRate: 1, squashAmt: 20, squashRate: 1, orbitR: 25, orbitSpeed: 45, flipSpeed: 90, flySpeed: 20, flyOff: 0, flyRot: 0, flyCurve: 0, flyX: 0 };
+  const DEFAULTS2 = { morphTime: 1, morphHold: 1, pulseAmt: 20, pulseRate: 1, squashAmt: 20, squashRate: 1, growTime: 2, growHold: 0, orbitR: 25, orbitSpeed: 45, flipSpeed: 90, flySpeed: 20, flyOff: 0, flyRot: 0, flyCurve: 0, flyX: 0 };
   let pulseAmt = DEFAULTS2.pulseAmt;       // % of size, up and down
   let pulseRate = DEFAULTS2.pulseRate;     // pulses per second
   let orbitR = DEFAULTS2.orbitR;           // % of window height
@@ -583,6 +613,43 @@
   let squashAmt = DEFAULTS2.squashAmt, squashRate = DEFAULTS2.squashRate, squashPhase = 0;   // % of size; squashes per second
   let morphs = [], morphActive = -1, morphT = 0, morphEls = [];   // emoji the object morphs into; which one the panel fills
   let codeEdited = false, lastGen = '';   // hand edits in the code editor
+  const GROW_SIZES = [50, 400];
+  let growSizes = GROW_SIZES.slice(), growTime = DEFAULTS2.growTime, growHold = DEFAULTS2.growHold, growT = 0;   // sizes (Size units) in order; seconds
+  // Grow: the timeline as [time, size] points: hold each size, then change to the next
+  function growKeys() {
+    const n = growSizes.length, T = Math.max(0, growTime), H = Math.max(0, growHold), mode = document.getElementById('growMode').value;
+    if (n < 2 || T + H <= 0) return [];
+    const pairs = mode === 'loop' ? Array.from({ length: n }, (_, k) => [k, (k + 1) % n])
+      : mode === 'pingpong' ? Array.from({ length: 2 * (n - 1) }, (_, k) => { const i = j => j < n ? j : 2 * (n - 1) - j; return [i(k), i(k + 1)]; })
+      : Array.from({ length: n - 1 }, (_, k) => [k, k + 1]);
+    const pts = []; let t = 0;
+    for (const [a, b] of pairs) { pts.push([t, growSizes[a]], [t + H, growSizes[a]], [t + H + T, growSizes[b]]); t += H + T; }
+    if (mode === 'up') { pts.push([t + H, growSizes[n - 1]]); t += H; }   // hold the last, then start again from the first
+    return pts.filter((p, i) => !i || p[0] !== pts[i - 1][0]);
+  }
+  function growAt(t) {
+    const pts = growKeys();
+    if (!pts.length) return growSizes.length ? growSizes[0] : size;
+    const P = pts[pts.length - 1][0], q = t % P;
+    let i = 0; while (i < pts.length - 2 && pts[i + 1][0] <= q) i++;
+    const [t0, a] = pts[i], [t1, b] = pts[i + 1], u = t1 > t0 ? (q - t0) / (t1 - t0) : 1;
+    return a + (b - a) * (1 - Math.cos(Math.PI * u)) / 2;   // eased
+  }
+  function drawGrowList() {
+    const list = document.getElementById('growList');
+    list.innerHTML = '';
+    growSizes.forEach((v, i) => {
+      const c = document.createElement('span'); c.className = 'gsize';
+      const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.value = v; inp.title = 'Size ' + (i + 1);
+      inp.oninput = () => { if (inp.value !== '') { growSizes[i] = Math.max(0, +inp.value); snippet(); } };
+      const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Remove';
+      x.onclick = () => { growSizes.splice(i, 1); growT = 0; drawGrowList(); snippet(); };
+      c.append(inp, x); list.append(c);
+    });
+    const add = document.createElement('button'); add.id = 'growAdd'; add.textContent = '+'; add.title = 'Add a size';
+    add.onclick = () => { const last = growSizes[growSizes.length - 1]; growSizes.push(last ? Math.round(last * 1.5) : 100); drawGrowList(); snippet(); };
+    list.append(add);
+  }
   let pulsePhase = 0, orbitAngle = 0, flipAngle = 0;
   // fly by: travels along a (possibly tilted, curved) line from beyond one side of the window to beyond the other, then loops
   let flySpeed = DEFAULTS2.flySpeed;   // % of the path per second
@@ -759,7 +826,8 @@
     last = now;
     const z = circle.clientHeight / normalH();   // 1 on the page, larger in fullscreen
     objEl.style.filter = blur > 0 ? `blur(${blur * z}px)` : '';
-    const sc = size / 100 * z;
+    if (on.grow) growT += dt;
+    const sc = (on.grow ? growAt(growT) : size) / 100 * z;
     const W = circle.clientWidth, H = circle.clientHeight;
     let T = 'translate(-50%, -50%)';
     if (on.bounce && !on.fly) {
@@ -911,9 +979,9 @@
 
   const $ = id => document.getElementById(id);
   const STEPS = [1, 10, 100, 1000, 10000, 100000, 1000000000];
-  for (const sel of [$('sizeStep'), $('speedStep'), $('axStep'), $('shakeAmtStep'), $('shakeRateStep'), $('opStep'), $('blurStep'), $('bounceSpeedStep'), $('bounceAngleStep'), $('pulseAmtStep'), $('pulseRateStep'), $('squashAmtStep'), $('squashRateStep'), $('morphTimeStep'), $('morphHoldStep'), $('orbitRStep'), $('orbitSpeedStep'), $('flipSpeedStep'), $('traceStep'), $('orStep'), $('spStep'), $('flySpeedStep'), $('flyOffStep'), $('flyRotStep'), $('flyCurveStep'), $('flyXStep')]) {
+  for (const sel of [$('sizeStep'), $('speedStep'), $('axStep'), $('shakeAmtStep'), $('shakeRateStep'), $('opStep'), $('blurStep'), $('bounceSpeedStep'), $('bounceAngleStep'), $('pulseAmtStep'), $('pulseRateStep'), $('squashAmtStep'), $('squashRateStep'), $('growTimeStep'), $('growHoldStep'), $('morphTimeStep'), $('morphHoldStep'), $('orbitRStep'), $('orbitSpeedStep'), $('flipSpeedStep'), $('traceStep'), $('orStep'), $('spStep'), $('flySpeedStep'), $('flyOffStep'), $('flyRotStep'), $('flyCurveStep'), $('flyXStep')]) {
     sel.innerHTML = STEPS.map(n => `<option value="${n}">±${n.toLocaleString()}</option>`).join('');
-    sel.value = 10;
+    sel.value = 1;   // −/+ change by 1 to start
   }
   function show() {
     $('sizeVal').value = size; $('speedVal').value = speed;
@@ -921,6 +989,7 @@
     $('bounceSpeed').value = bounceSpeed; $('bounceAngle').value = bounceAngle;
     $('flySpeed').value = flySpeed; $('flyOff').value = flyOff; $('flyRot').value = flyRot; $('flyCurve').value = flyCurve; $('flyX').value = flyX;
     $('pulseAmt').value = pulseAmt; $('pulseRate').value = pulseRate; $('squashAmt').value = squashAmt; $('squashRate').value = squashRate;
+    $('growTime').value = growTime; $('growHold').value = growHold;
     $('morphTime').value = morphTime; $('morphHold').value = morphHold;
     $('orbitR').value = orbitR; $('orbitSpeed').value = orbitSpeed; $('flipSpeed').value = flipSpeed;
     $('axX').value = axX; $('axY').value = axY;
@@ -1000,6 +1069,8 @@
     pulseRate:  [v => pulseRate = v,  () => pulseRate,  'pulseSlower', 'pulseFaster', 'pulseRateStep',  'pulseRateReset'],
     morphTime:  [v => morphTime = Math.max(0, v), () => morphTime, 'morphTimeLess', 'morphTimeMore', 'morphTimeStep', 'morphTimeReset'],
     morphHold:  [v => morphHold = Math.max(0, v), () => morphHold, 'morphHoldLess', 'morphHoldMore', 'morphHoldStep', 'morphHoldReset'],
+    growTime:   [v => growTime = Math.max(0, v), () => growTime, 'growTimeLess', 'growTimeMore', 'growTimeStep', 'growTimeReset'],
+    growHold:   [v => growHold = Math.max(0, v), () => growHold, 'growHoldLess', 'growHoldMore', 'growHoldStep', 'growHoldReset'],
     squashAmt:  [v => squashAmt = v,  () => squashAmt,  'squashLess',  'squashMore',  'squashAmtStep',  'squashAmtReset'],
     squashRate: [v => squashRate = v, () => squashRate, 'squashSlower','squashFaster','squashRateStep', 'squashRateReset'],
     orbitR:     [v => orbitR = v,     () => orbitR,     'orbitLess',   'orbitMore',   'orbitRStep',     'orbitRReset'],
@@ -1020,6 +1091,7 @@
   $('flipAxis').onchange = () => snippet();
   $('flyMode').onchange = () => snippet();
   $('morphMode').onchange = () => snippet();
+  $('growMode').onchange = () => { growT = 0; snippet(); };
   for (const id of ['font', 'fBold', 'fItalic', 'fUnder', 'fStrike']) $(id).onchange = () => snippet();
   $('flyCurveReset').addEventListener('click', () => { flyPts = []; snippet(); });   // also removes the grab points
   $('showMarks').onchange = e => circle.classList.toggle('nomarks', !e.target.checked);
@@ -1052,6 +1124,7 @@
     shakeAmt = DEFAULT_SHAKE_AMT; shakeRate = DEFAULT_SHAKE_RATE;
     bounceSpeed = DEFAULT_BOUNCE_SPEED; bounceAngle = DEFAULT_BOUNCE_ANGLE;
     pulseAmt = DEFAULTS2.pulseAmt; pulseRate = DEFAULTS2.pulseRate; squashAmt = DEFAULTS2.squashAmt; squashRate = DEFAULTS2.squashRate; squashPhase = 0;
+    growSizes = GROW_SIZES.slice(); drawGrowList(); growTime = DEFAULTS2.growTime; growHold = DEFAULTS2.growHold; growT = 0; $('growMode').value = 'pingpong';
     morphTime = DEFAULTS2.morphTime; morphHold = DEFAULTS2.morphHold; morphT = 0; morphs = []; morphActive = -1; $('morphMode').value = 'loop'; drawMorphList();
     orbitR = DEFAULTS2.orbitR; orbitSpeed = DEFAULTS2.orbitSpeed; flipSpeed = DEFAULTS2.flipSpeed;
     flySpeed = DEFAULTS2.flySpeed; flyOff = DEFAULTS2.flyOff; flyRot = DEFAULTS2.flyRot; flyCurve = DEFAULTS2.flyCurve; flyPhase = 0; flyX = 0; flyPts = []; flyA = { x: -48, y: 0 }; flyB = { x: 48, y: 0 };
@@ -1240,6 +1313,14 @@
     layers.push(B + (on.pulse && pulseRate > 0
       ? `animation:${anim('lewp', +(1 / (2 * pulseRate)).toPrecision(4), `from{transform:scale(${r(k * (1 - p))})}to{transform:scale(${r(k * (1 + p))})}`, 'ease-in-out alternate')}`
       : `transform:scale(${on.pulse ? r(k * (1 - p)) : k})`));
+    if (on.grow && size > 0) {   // between the smallest and largest sizes (relative to Size, which the layer above applies)
+      const pts = growKeys(), S = v => `transform:scale(${r(v / size)})`;
+      if (!pts.length) { if (growSizes.length) layers.push(B + S(growSizes[0])); }
+      else {
+        const P = pts[pts.length - 1][0];
+        layers.push(B + `animation:${anim('lewg', +P.toPrecision(4), pts.map(([t, v]) => `${r(t / P * 100)}%{${S(v)}}`).join(''), 'ease-in-out')}`);
+      }
+    }
     if (on.squash) {   // stretch tall and thin, then short and wide
       const q = squashAmt / 100, W = `scale(${r(1 + q)},${r(1 - q)})`;
       layers.push(B + (squashRate > 0
@@ -1347,21 +1428,21 @@
   }
   // full settings, kept in saved files as a hidden comment so Load can restore them exactly
   const NUMS = ['speed', 'opacity', 'blur', 'trace', 'axX', 'axY', 'spX', 'spY', 'shakeAmt', 'shakeRate', 'bounceSpeed', 'bounceAngle',
-    'pulseAmt', 'pulseRate', 'squashAmt', 'squashRate', 'morphTime', 'morphHold', 'orbitR', 'orbitSpeed', 'orX', 'orY', 'flipSpeed', 'flySpeed', 'flyOff', 'flyRot', 'flyCurve', 'flyX'];
+    'pulseAmt', 'pulseRate', 'squashAmt', 'squashRate', 'growTime', 'growHold', 'morphTime', 'morphHold', 'orbitR', 'orbitSpeed', 'orX', 'orY', 'flipSpeed', 'flySpeed', 'flyOff', 'flyRot', 'flyCurve', 'flyX'];
   const getNum = { speed: () => speed, opacity: () => opacity, blur: () => blur, trace: () => trace, axX: () => axX, axY: () => axY,
     spX: () => spX, spY: () => spY, shakeAmt: () => shakeAmt, shakeRate: () => shakeRate, bounceSpeed: () => bounceSpeed,
-    bounceAngle: () => bounceAngle, pulseAmt: () => pulseAmt, pulseRate: () => pulseRate, squashAmt: () => squashAmt, squashRate: () => squashRate, morphTime: () => morphTime, morphHold: () => morphHold, orbitR: () => orbitR, orbitSpeed: () => orbitSpeed,
+    bounceAngle: () => bounceAngle, pulseAmt: () => pulseAmt, pulseRate: () => pulseRate, squashAmt: () => squashAmt, squashRate: () => squashRate, growTime: () => growTime, growHold: () => growHold, morphTime: () => morphTime, morphHold: () => morphHold, orbitR: () => orbitR, orbitSpeed: () => orbitSpeed,
     orX: () => orX, orY: () => orY, flipSpeed: () => flipSpeed, flySpeed: () => flySpeed, flyOff: () => flyOff, flyRot: () => flyRot,
     flyCurve: () => flyCurve, flyX: () => flyX };
   const setNum = { speed: v => speed = v, opacity: v => opacity = v, blur: v => blur = v, trace: v => trace = v, axX: v => axX = v, axY: v => axY = v,
     spX: v => spX = v, spY: v => spY = v, shakeAmt: v => shakeAmt = v, shakeRate: v => shakeRate = v, bounceSpeed: v => bounceSpeed = v,
-    bounceAngle: v => bounceAngle = v, pulseAmt: v => pulseAmt = v, pulseRate: v => pulseRate = v, squashAmt: v => squashAmt = v, squashRate: v => squashRate = v, morphTime: v => morphTime = v, morphHold: v => morphHold = v, orbitR: v => orbitR = v, orbitSpeed: v => orbitSpeed = v,
+    bounceAngle: v => bounceAngle = v, pulseAmt: v => pulseAmt = v, pulseRate: v => pulseRate = v, squashAmt: v => squashAmt = v, squashRate: v => squashRate = v, growTime: v => growTime = v, growHold: v => growHold = v, morphTime: v => morphTime = v, morphHold: v => morphHold = v, orbitR: v => orbitR = v, orbitSpeed: v => orbitSpeed = v,
     orX: v => orX = v, orY: v => orY = v, flipSpeed: v => flipSpeed = v, flySpeed: v => flySpeed = v, flyOff: v => flyOff = v, flyRot: v => flyRot = v,
     flyCurve: v => flyCurve = v, flyX: v => flyX = v };
   function getState() {
     const st = { v: 1, shape: $('shape').value, bg, object: objEl.textContent, size: size / normalH(),
       moves: Object.keys(on).filter(m => on[m]), flipAxis: $('flipAxis').value, flyMode: $('flyMode').value,
-      morphs, morphMode: $('morphMode').value,
+      morphs, morphMode: $('morphMode').value, growMode: $('growMode').value, growSizes,
       font: $('font').value, bold: $('fBold').checked, italic: $('fItalic').checked, underline: $('fUnder').checked, strike: $('fStrike').checked,
       flyA, flyB, flyPts, shake: SHAKE_PTS };
     for (const n of NUMS) st[n] = getNum[n]();
@@ -1373,6 +1454,9 @@
     objEl.textContent = st.object;
     for (const b of document.querySelectorAll('#moves input')) { b.checked = st.moves.includes(b.value); b.onchange(); }
     $('flipAxis').value = st.flipAxis; $('flyMode').value = st.flyMode || 'through';
+    $('growMode').value = ['pingpong', 'loop', 'up'].includes(st.growMode) ? st.growMode : st.growMode === 'down' ? 'up' : 'pingpong';
+    growSizes = st.growSizes ? st.growSizes.slice() : typeof st.growMin === 'number' ? (st.growMode === 'down' ? [st.growMax, st.growMin] : [st.growMin, st.growMax]) : GROW_SIZES.slice();
+    growT = 0; drawGrowList();
     morphs = st.morphs || []; morphActive = -1; $('morphMode').value = st.morphMode || 'loop'; drawMorphList();
     $('font').value = st.font; $('fBold').checked = st.bold; $('fItalic').checked = st.italic; $('fUnder').checked = st.underline; $('fStrike').checked = st.strike;
     flyA = st.flyA; flyB = st.flyB; flyPts = st.flyPts;
@@ -1500,6 +1584,7 @@
     shakeAmt = rnd(1, 15); shakeRate = rnd(2, 20);
     bounceSpeed = rnd(5, 60); bounceAngle = rnd(0, 360);
     pulseAmt = rnd(5, 50); pulseRate = rnd(0.2, 3, 1); squashAmt = rnd(5, 40); squashRate = rnd(0.2, 3, 1);
+    growSizes = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => Math.round(normalH() * rnd(0.05, 1.6, 2))); drawGrowList(); growTime = rnd(0.5, 4, 1); growHold = rnd(0, 1.5, 1); $('growMode').value = pick(['pingpong', 'loop', 'up']);
     orbitR = rnd(5, 40); orbitSpeed = rnd(-180, 180); orX = rnd(-20, 20); orY = rnd(-20, 20);
     flipSpeed = rnd(-360, 360); $('flipAxis').value = pick(['X', 'Y']); $('flyMode').value = pick(['through', 'reverse', 'pingpong']);
     flySpeed = rnd(-60, 60); flyOff = rnd(-30, 30); flyRot = rnd(-60, 60); flyCurve = rnd(-40, 40); flyX = rnd(-20, 20); flyPts = []; flyA = { x: -48, y: 0 }; flyB = { x: 48, y: 0 };
@@ -1576,6 +1661,7 @@
   }, { passive: true });
   addEventListener('touchend', e => { if (e.touches.length < 2) swipe = null; });
   setPage(1);
+  drawGrowList();
   $('objectInput').oninput = e => { if (e.target.value) pickObject(e.target.value); };
 </script>
 </body>
