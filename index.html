@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Leo's Emojiscope</title>
+<title>Emojiscope</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   button { cursor: pointer; }
@@ -71,7 +71,7 @@
   #controls .gsize input { flex: none; width: 4.6em; }
   .gsize button { font-size: 11px !important; padding: 1px 4px !important; }
   #object {
-    position: absolute; top: 50%; left: 50%;
+    position: absolute; top: 50%; left: 50%; cursor: grab; touch-action: none;
     font-size: 100px; line-height: 1; white-space: nowrap; user-select: none;
   }
   #axisMark, #orbitMark, #spinMark {
@@ -479,7 +479,7 @@
     </section>
   </div>
   <div class="col" id="colC">
-    <section class="panel" id="titlePanel"><span id="titleLeft"><button id="gallery" title="Gallery mode: fullscreen, a new random animation every 10 seconds. Esc stops and keeps the current one in the tools.">🖼️</button></span><h1>Leo's Emojiscope</h1><span id="titleTools"><button id="fullscreenAll" title="Fullscreen (whole tool)" aria-label="Fullscreen (whole tool)">⛶</button><button id="about" title="About">?</button></span></section>
+    <section class="panel" id="titlePanel"><span id="titleLeft"><button id="gallery" title="Gallery mode: fullscreen, a new random animation every 10 seconds. Esc stops and keeps the current one in the tools.">🖼️</button></span><h1>Emojiscope</h1><span id="titleTools"><button id="fullscreenAll" title="Fullscreen (whole tool)" aria-label="Fullscreen (whole tool)">⛶</button><button id="about" title="About">?</button></span></section>
     <section class="panel" id="stagePanel">
 <div id="stage"><div id="circle"><div id="object">😂</div><div class="flyEnd" id="flyStart" title="Drag to move where the flight starts"></div><div class="flyEnd" id="flyEnd" title="Drag to move where the flight ends"></div><svg id="flyPath"><path fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"></path><path fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6 5" stroke-dashoffset="5.5"></path></svg><div id="axisMark" data-label="Spin axis" title="Drag to move the axis of rotation"></div><div id="orbitMark" data-label="Orbit centre" title="Drag to move the orbit centre"></div><div id="spinMark" data-label="Spin object" title="Drag to move the spinning object"></div></div><button id="fsExit" title="Exit fullscreen" aria-label="Exit fullscreen">✕</button></div>
     <div id="topTools">
@@ -525,10 +525,14 @@
 <div id="modal">
   <div class="box">
     <button id="modalClose" aria-label="Close">×</button>
-    <h2>About</h2>
-    <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
-    <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-    <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>
+    <h2>About Emojiscope</h2>
+    <p>Emojiscope is a browser based tool for creating emoji and text-based animation sequences.</p>
+    <p>I vibe coded it using Claude Opus 5.5 Medium and will continue to develop it, modifying and adding tools as I see fit and as new needs emerge. I made this primarily for myself as part of literary and artistic exploration of emoji, but I'm happy to share it for others to use &amp; play with.</p>
+    <p>This work draws inspiration from <a href="https://vispo.com/" target="_blank" rel="noopener">Jim Andrews' oeuvre</a>, particularly the wonderful idiosyncratic poetry/art/tool works he has developed over the course of his artistic career, including "<a href="https://vispo.com/animisms/enigman/index.htm" target="_blank" rel="noopener">Enigma n</a>" (1997), "<a href="https://vispo.com/nio/pens/index.htm" target="_blank" rel="noopener">A Pen</a>," "<a href="https://vispo.com/nio/index.htm" target="_blank" rel="noopener">Nio</a>," "<a href="https://vispo.com/aleph4/index.html" target="_blank" rel="noopener">Aleph Null</a>," and "<a href="https://seaofpo.vispo.com/" target="_blank" rel="noopener">Sea of Po</a>." It is also very much a work that responds to my own poetics, particularly by centering my artistic exploration of emoji. For more examples, visit <a href="https://leonardoflores.net/creator.html" target="_blank" rel="noopener">my portfolio</a>.</p>
+    <p>"Emojiscope" has a gallery mode version, which you can activate by clicking on the 🖼️ button to the left of the title. When clicked, it goes fullscreen and displays 10-second sequences of random emoji and tool effects. In gallery mode, you can click or use a variety of buttons (enter, space, right arrow) to start a new random animation. Hit ESC to exit gallery mode and edit the animation currently on display. Gallery mode is a tool for exploration and discovery, as are the other randomization buttons.</p>
+    <p>You can also save and load animations, copy a code-snippet to your clipboard, and export the animations as HTML, video, or GIFs.</p>
+    <p>I hope you have fun playing with this tool!</p>
+    <p><i>Emojiscope</i> © 2026 by <a href="https://leonardoflores.net" target="_blank" rel="noopener">Leonardo Flores</a> is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a></p>
   </div>
 </div>
 <script>
@@ -614,6 +618,7 @@
   let morphTime = DEFAULTS2.morphTime, morphHold = DEFAULTS2.morphHold;   // seconds
   let squashAmt = DEFAULTS2.squashAmt, squashRate = DEFAULTS2.squashRate, squashPhase = 0;   // % of size; squashes per second
   let morphs = [], morphActive = -1, morphT = 0, morphEls = [];   // emoji the object morphs into; which one the panel fills
+  let posX = 0, posY = 0;   // where the object sits (dragged): % of window width / height from the middle
   let codeEdited = false, lastGen = '';   // hand edits in the code editor
   const GROW_SIZES = [50, 400];
   let growSizes = GROW_SIZES.slice(), growTime = DEFAULTS2.growTime, growHold = DEFAULTS2.growHold, growT = 0;   // sizes (Size units) in order; seconds
@@ -832,6 +837,7 @@
     const sc = (on.grow ? growAt(growT) : size) / 100 * z;
     const W = circle.clientWidth, H = circle.clientHeight;
     let T = 'translate(-50%, -50%)';
+    if ((posX || posY) && !on.bounce) T += ` translate(${posX / 100 * W}px, ${posY / 100 * H}px)`;   // where it was dragged to
     if (on.bounce && !on.fly) {
       // bounce off the window edges: the object's box travels between them
       const ink = inkBox();
@@ -1122,7 +1128,7 @@
   };
   $('resetAll').onclick = () => {
     size = DEFAULT_SIZE; speed = DEFAULT_SPEED; opacity = DEFAULT_OPACITY; blur = DEFAULT_BLUR; trace = DEFAULT_TRACE;
-    axX = axY = spX = spY = orX = orY = 0;
+    axX = axY = spX = spY = orX = orY = 0; posX = posY = 0;
     shakeAmt = DEFAULT_SHAKE_AMT; shakeRate = DEFAULT_SHAKE_RATE;
     bounceSpeed = DEFAULT_BOUNCE_SPEED; bounceAngle = DEFAULT_BOUNCE_ANGLE;
     pulseAmt = DEFAULTS2.pulseAmt; pulseRate = DEFAULTS2.pulseRate; squashAmt = DEFAULTS2.squashAmt; squashRate = DEFAULTS2.squashRate; squashPhase = 0;
@@ -1176,6 +1182,12 @@
     dragging = { pt };
     snippet();
   });
+  // drag the object itself to place it elsewhere (not with Bounce, which uses the whole window)
+  circle.addEventListener('pointerdown', e => {
+    if (dragging || on.bounce || e.target !== objEl) return;
+    e.preventDefault();
+    dragging = { obj: { x: e.clientX, y: e.clientY, px: posX, py: posY } };
+  });
   $('spinMark').addEventListener('pointerdown', e => { e.preventDefault(); dragging = 'spin'; });
   for (const [id, end] of [['flyStart', 'A'], ['flyEnd', 'B']])
     $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); dragging = { end }; });
@@ -1186,6 +1198,13 @@
   addEventListener('pointermove', e => {
     if (!dragging) return;
     const r = circle.getBoundingClientRect();
+    if (dragging.obj) {
+      const o = dragging.obj;
+      posX = +(o.px + (e.clientX - o.x) / r.width * 100).toFixed(1);
+      posY = +(o.py + (e.clientY - o.y) / r.height * 100).toFixed(1);
+      snippet();
+      return;
+    }
     if (dragging.end) {   // ends stay inside the window
       const cx = Math.min(r.width - 6, Math.max(6, e.clientX - r.left)), cy = Math.min(r.height - 6, Math.max(6, e.clientY - r.top));
       const [qx, qy] = flyUnmap(cx, cy);
@@ -1279,6 +1298,7 @@
     } else outer += 'top:50%;left:50%;';
     if (oa.length) outer += 'animation:' + oa.join(',') + ';';
     const layers = [outer];
+    if ((posX || posY) && !on.bounce) layers.push('display:block;' + `transform:translate(${r(posX)}cqw,${r(posY)}cqh)`);   // dragged position
     const B = 'display:block;';
     if (on.fly) {
       const W = circle.clientWidth, H = circle.clientHeight, sc = size / 100;
@@ -1429,14 +1449,14 @@
     return dir;
   }
   // full settings, kept in saved files as a hidden comment so Load can restore them exactly
-  const NUMS = ['speed', 'opacity', 'blur', 'trace', 'axX', 'axY', 'spX', 'spY', 'shakeAmt', 'shakeRate', 'bounceSpeed', 'bounceAngle',
+  const NUMS = ['posX', 'posY', 'speed', 'opacity', 'blur', 'trace', 'axX', 'axY', 'spX', 'spY', 'shakeAmt', 'shakeRate', 'bounceSpeed', 'bounceAngle',
     'pulseAmt', 'pulseRate', 'squashAmt', 'squashRate', 'growTime', 'growHold', 'morphTime', 'morphHold', 'orbitR', 'orbitSpeed', 'orX', 'orY', 'flipSpeed', 'flySpeed', 'flyOff', 'flyRot', 'flyCurve', 'flyX'];
-  const getNum = { speed: () => speed, opacity: () => opacity, blur: () => blur, trace: () => trace, axX: () => axX, axY: () => axY,
+  const getNum = { posX: () => posX, posY: () => posY, speed: () => speed, opacity: () => opacity, blur: () => blur, trace: () => trace, axX: () => axX, axY: () => axY,
     spX: () => spX, spY: () => spY, shakeAmt: () => shakeAmt, shakeRate: () => shakeRate, bounceSpeed: () => bounceSpeed,
     bounceAngle: () => bounceAngle, pulseAmt: () => pulseAmt, pulseRate: () => pulseRate, squashAmt: () => squashAmt, squashRate: () => squashRate, growTime: () => growTime, growHold: () => growHold, morphTime: () => morphTime, morphHold: () => morphHold, orbitR: () => orbitR, orbitSpeed: () => orbitSpeed,
     orX: () => orX, orY: () => orY, flipSpeed: () => flipSpeed, flySpeed: () => flySpeed, flyOff: () => flyOff, flyRot: () => flyRot,
     flyCurve: () => flyCurve, flyX: () => flyX };
-  const setNum = { speed: v => speed = v, opacity: v => opacity = v, blur: v => blur = v, trace: v => trace = v, axX: v => axX = v, axY: v => axY = v,
+  const setNum = { posX: v => posX = v, posY: v => posY = v, speed: v => speed = v, opacity: v => opacity = v, blur: v => blur = v, trace: v => trace = v, axX: v => axX = v, axY: v => axY = v,
     spX: v => spX = v, spY: v => spY = v, shakeAmt: v => shakeAmt = v, shakeRate: v => shakeRate = v, bounceSpeed: v => bounceSpeed = v,
     bounceAngle: v => bounceAngle = v, pulseAmt: v => pulseAmt = v, pulseRate: v => pulseRate = v, squashAmt: v => squashAmt = v, squashRate: v => squashRate = v, growTime: v => growTime = v, growHold: v => growHold = v, morphTime: v => morphTime = v, morphHold: v => morphHold = v, orbitR: v => orbitR = v, orbitSpeed: v => orbitSpeed = v,
     orX: v => orX = v, orY: v => orY = v, flipSpeed: v => flipSpeed = v, flySpeed: v => flySpeed = v, flyOff: v => flyOff = v, flyRot: v => flyRot = v,
