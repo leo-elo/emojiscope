@@ -35,6 +35,10 @@
   #topTools button, #topTools select, #topTools #bgCode { font-size: 15px; padding: 4px 6px; box-sizing: border-box; }
   #bgPick { width: 3em; height: 28px; padding: 0 2px; box-sizing: border-box; }
   #bgCode { width: 6em; }
+  .checker { display: inline-block; vertical-align: middle; width: 14px; height: 14px; border: 1px solid currentColor; box-sizing: border-box;
+    background: conic-gradient(#888 25%, #fff 0 50%, #888 0 75%, #fff 0) 0 0 / 6px 6px; }
+  #noBg[aria-pressed="true"] { background: #fff; color: #000; }
+  #stage:not(:fullscreen):not(.pseudoFS) #circle.clear { background: conic-gradient(#3a3a3a 25%, #222 0 50%, #3a3a3a 0 75%, #222 0) 0 0 / 20px 20px !important; }
 
   /* centre: title, stage, snippet */
   #titlePanel { flex: none; text-align: center; position: relative; }
@@ -498,7 +502,7 @@
         <option value="16:10">16:10</option>
         <option value="phone">9:19.5</option>
       </select>
-      <input id="bgPick" type="color" value="#ffffff" title="Background color" aria-label="Background color"><button id="randomBg" title="Random background color">🎲</button><input id="bgCode" type="text" value="#ffffff" spellcheck="false" title="HTML color code" aria-label="HTML color code">
+      <input id="bgPick" type="color" value="#ffffff" title="Background color" aria-label="Background color"><button id="randomBg" title="Random background color">🎲</button><button id="noBg" title="Transparent background (click again for the last color)" aria-label="Transparent background" aria-pressed="false"><span class="checker"></span></button><input id="bgCode" type="text" value="#ffffff" spellcheck="false" title="HTML color code" aria-label="HTML color code">
       </span>
       <button id="fullscreen" title="Fullscreen (window only)" aria-label="Fullscreen">⛶</button>
     </div>
@@ -1021,7 +1025,19 @@
     x.fillStyle = c;
     return x.fillStyle.startsWith('#') ? x.fillStyle : null;   // null for colours with alpha
   }
-  function setBg(c) { bg = c; circle.style.background = c; snippet(); }
+  let lastBg = '#000000';
+  function setBg(c) {
+    bg = c; circle.style.background = c;
+    const clear = c.trim().toLowerCase() === 'transparent';
+    if (!clear) lastBg = c;
+    circle.classList.toggle('clear', clear); $('noBg').setAttribute('aria-pressed', clear);
+    snippet();
+  }
+  // transparent (no) background; a second click brings back the last colour
+  $('noBg').onclick = () => {
+    const c = bg === 'transparent' ? lastBg : 'transparent';
+    $('bgCode').value = c; if (toHex(c)) $('bgPick').value = toHex(c); setBg(c);
+  };
   $('randomBg').onclick = () => {
     const c = '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
     $('bgPick').value = c; $('bgCode').value = c; setBg(c);
